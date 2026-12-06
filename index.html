@@ -144,7 +144,7 @@ details summary{cursor:pointer;color:var(--forest);font-size:13.5px;font-weight:
   transform:rotate(45deg);font-weight:700;font-size:14px;font-family:"Mali",sans-serif}
 .plabel{position:absolute;left:38px;top:50%;transform:translateY(-50%);background:rgba(255,252,245,.96);
   color:var(--brown);border:1.5px solid var(--sage);border-radius:999px;padding:2px 10px;font-size:13px;
-  font-weight:600;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis;
+  font-weight:600;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;
   box-shadow:0 2px 5px rgba(0,0,0,.2);font-family:"Noto Sans Thai",sans-serif}
 </style>
 </head>
@@ -369,47 +369,11 @@ $('link').onkeydown=e=>{if(e.key==='Enter')addFromLink()};
 
 /* ---------- แผนที่ ---------- */
 let mk=[];
-/* จัดหมุดที่อยู่ใกล้กันให้กระจายออก และซ่อนป้ายชื่อที่ชนกัน */
-function layoutMarkers(){
-  if(!map||!mk.length)return;
-  const D=34,n=mk.length;
-  const pt=mk.map(m=>map.latLngToLayerPoint(m.ll));
-  // จัดกลุ่มหมุดที่ห่างกันน้อยกว่า D พิกเซล
-  const grp=pt.map((_,i)=>i);
-  const find=i=>grp[i]===i?i:(grp[i]=find(grp[i]));
-  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
-    if(Math.hypot(pt[i].x-pt[j].x,pt[i].y-pt[j].y)<D)grp[find(j)]=find(i);
-  }
-  const groups={};
-  for(let i=0;i<n;i++)(groups[find(i)]=groups[find(i)]||[]).push(i);
-  Object.values(groups).forEach(g=>{
-    if(g.length===1){mk[g[0]].m.setLatLng(mk[g[0]].ll);return}
-    const cx=g.reduce((a,i)=>a+pt[i].x,0)/g.length, cy=g.reduce((a,i)=>a+pt[i].y,0)/g.length;
-    const r=Math.max(22,(D*.6)/Math.sin(Math.PI/g.length));
-    g.forEach((i,k)=>{
-      const ang=-Math.PI/2+2*Math.PI*k/g.length;
-      mk[i].m.setLatLng(map.layerPointToLatLng(L.point(cx+r*Math.cos(ang),cy+r*Math.sin(ang))));
-    });
-  });
-  // ซ่อนป้ายชื่อที่ซ้อนกับหมุดหรือป้ายอื่น
-  const hit=(a,b)=>!(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom);
-  const placed=[];
-  mk.forEach(o=>{const el=o.m.getElement();if(el){const c=el.querySelector('.numicon');if(c)placed.push(c.getBoundingClientRect())}});
-  mk.forEach(o=>{
-    const el=o.m.getElement();if(!el)return;
-    const lb=el.querySelector('.plabel');if(!lb)return;
-    lb.style.display='';
-    const r=lb.getBoundingClientRect();
-    if(placed.some(q=>hit(r,q)))lb.style.display='none';
-    else placed.push(r);
-  });
-}
 function showMap(){
   if(!map){
     map=L.map('map',{zoomControl:true}).setView([18.78,100.78],9);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
     layer=L.layerGroup().addTo(map);
-    map.on('zoomend',layoutMarkers);
   }
   setTimeout(()=>{
     map.invalidateSize();layer.clearLayers();mk=[];
@@ -423,7 +387,6 @@ function showMap(){
     });
     if(pts.length>1){map.fitBounds(pts,{padding:[50,50],maxZoom:16,animate:false})}
     else if(pts.length===1)map.setView(pts[0],13,{animate:false});
-    layoutMarkers();
   },50);
 }
 
