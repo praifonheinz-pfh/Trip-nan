@@ -142,7 +142,7 @@ details summary{cursor:pointer;color:var(--forest);font-size:13.5px;font-weight:
   transform:rotate(-45deg);width:32px;height:32px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .numicon span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;
   transform:rotate(45deg);font-weight:700;font-size:14px;font-family:"Mali",sans-serif}
-.plabel{position:absolute;left:38px;top:50%;transform:translateY(-50%);background:rgba(255,252,245,.96);
+.plabel{position:absolute;left:35px;top:50%;transform:translateY(-50%);background:rgba(255,252,245,.96);
   color:var(--brown);border:1.5px solid var(--sage);border-radius:999px;padding:2px 10px;font-size:13px;
   font-weight:600;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;
   box-shadow:0 2px 5px rgba(0,0,0,.2);font-family:"Noto Sans Thai",sans-serif}
@@ -369,15 +369,15 @@ $('link').onkeydown=e=>{if(e.key==='Enter')addFromLink()};
 
 /* ---------- แผนที่ ---------- */
 let mk=[];
-/* วางป้ายชื่อให้ไม่ทับกัน (หมุดอยู่ตำแหน่งจริงเสมอ) ลองขวา/ซ้าย แล้วเลื่อนขึ้นลง ถ้าไม่มีที่ว่างจริง ๆ ยังแสดงป้ายไว้ */
+/* วางป้ายชื่อชิดหมุด ลองขวา/ซ้าย และขยับขึ้นลงเล็กน้อยเพื่อไม่ให้ทับกัน ถ้าไม่มีที่ว่างยังแสดงป้ายไว้ใกล้หมุดเสมอ */
 function layoutLabels(){
   if(!map||!mk.length)return;
   const ov=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
   const placed=[];
   mk.forEach(o=>{const el=o.m.getElement();const c=el&&el.querySelector('.numicon');if(c)placed.push(c.getBoundingClientRect())});
-  const cand=[['r',0],['l',0],['r',26],['l',26],['r',-26],['l',-26],['r',52],['l',52],['r',-52],['l',-52]];
+  const cand=[['r',0],['l',0],['r',-13],['r',13],['l',-13],['l',13]];
   const put=(lb,side,dy)=>{
-    if(side==='r'){lb.style.left='38px';lb.style.right='auto'}else{lb.style.left='auto';lb.style.right='38px'}
+    if(side==='r'){lb.style.left='35px';lb.style.right='auto'}else{lb.style.left='auto';lb.style.right='35px'}
     lb.style.top=(16+dy)+'px';
   };
   mk.forEach(o=>{
