@@ -369,11 +369,37 @@ $('link').onkeydown=e=>{if(e.key==='Enter')addFromLink()};
 
 /* ---------- แผนที่ ---------- */
 let mk=[];
+/* วางป้ายชื่อให้ไม่ทับกัน (หมุดอยู่ตำแหน่งจริงเสมอ) ลองขวา/ซ้าย แล้วเลื่อนขึ้นลง ถ้าไม่มีที่ว่างจริง ๆ ยังแสดงป้ายไว้ */
+function layoutLabels(){
+  if(!map||!mk.length)return;
+  const ov=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+  const placed=[];
+  mk.forEach(o=>{const el=o.m.getElement();const c=el&&el.querySelector('.numicon');if(c)placed.push(c.getBoundingClientRect())});
+  const cand=[['r',0],['l',0],['r',26],['l',26],['r',-26],['l',-26],['r',52],['l',52],['r',-52],['l',-52]];
+  const put=(lb,side,dy)=>{
+    if(side==='r'){lb.style.left='38px';lb.style.right='auto'}else{lb.style.left='auto';lb.style.right='38px'}
+    lb.style.top=(16+dy)+'px';
+  };
+  mk.forEach(o=>{
+    const el=o.m.getElement();const lb=el&&el.querySelector('.plabel');if(!lb)return;
+    let best=null;
+    for(const [side,dy] of cand){
+      put(lb,side,dy);
+      const r=lb.getBoundingClientRect();
+      const cost=placed.reduce((t,q)=>t+ov(r,q),0);
+      if(!best||cost<best.cost)best={side,dy,cost};
+      if(cost===0)break;
+    }
+    put(lb,best.side,best.dy);
+    placed.push(lb.getBoundingClientRect());
+  });
+}
 function showMap(){
   if(!map){
     map=L.map('map',{zoomControl:true}).setView([18.78,100.78],9);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
     layer=L.layerGroup().addTo(map);
+    map.on('zoomend',layoutLabels);
   }
   setTimeout(()=>{
     map.invalidateSize();layer.clearLayers();mk=[];
@@ -387,6 +413,7 @@ function showMap(){
     });
     if(pts.length>1){map.fitBounds(pts,{padding:[50,50],maxZoom:16,animate:false})}
     else if(pts.length===1)map.setView(pts[0],13,{animate:false});
+    layoutLabels();
   },50);
 }
 
