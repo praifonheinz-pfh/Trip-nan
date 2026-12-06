@@ -96,6 +96,11 @@ input:focus,select:focus{border-color:var(--sage);box-shadow:0 0 0 3px rgba(122,
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--brown);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:3000;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:90%;text-align:center}
 .glink{display:inline-block;margin-top:4px;background:var(--moss);color:var(--forest);text-decoration:none;font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px}
 .glink:active{background:var(--sand)}
+.mv.ed{font-size:13px}
+.item.editing{align-items:flex-start}
+.item.editing input{margin-bottom:8px;padding:9px 12px;font-size:15px}
+.item.editing .row{gap:8px}
+.item.editing .btn{flex:1;padding:9px 12px;font-size:14px}
 .mv{background:var(--moss);border:0;color:var(--forest);font-size:11px;cursor:pointer;
   width:28px;height:28px;border-radius:50%}
 .empty{color:var(--mut);text-align:center;padding:18px 0;font-size:15px}
@@ -260,19 +265,51 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 });
 
 /* ---------- สถานที่ ---------- */
+let editId=null;
 function renderPlaces(){
   $('pc').textContent=S.places.length;
-  $('plist').innerHTML=S.places.length?S.places.map((p,i)=>`
+  $('plist').innerHTML=S.places.length?S.places.map((p,i)=>p.id==editId?`
+    <div class="item editing">
+      <div class="num">${i+1}</div>
+      <div class="t">
+        <input id="xname" value="${esc(p.name)}" placeholder="ชื่อสถานที่">
+        <input id="xnote" value="${esc(p.note||'')}" placeholder="โน้ต เช่น วันที่ 1 ช่วงเช้า">
+        <input id="xlink" placeholder="วางลิงก์ Google Maps ใหม่ (เฉพาะถ้าต้องการเปลี่ยนตำแหน่ง)" inputmode="url" autocapitalize="off" autocorrect="off">
+        <div class="row"><button class="btn" data-save="${p.id}">บันทึก</button><button class="btn sec" data-cancel="1">ยกเลิก</button></div>
+        <p id="xmsg" class="note" style="color:var(--red);margin:6px 0 0"></p>
+      </div>
+    </div>`:`
     <div class="item">
       <div class="num">${i+1}</div>
       <div class="t"><b>${esc(p.name)}</b>${p.note?`<small>${esc(p.note)}</small>`:''}<a class="glink" href="${esc(gmapsUrl(p))}">🗺️ เปิดใน Google Maps</a></div>
+      <button class="mv ed" data-edit="${p.id}" title="แก้ไข">✏️</button>
       <button class="mv" data-up="${p.id}" title="เลื่อนขึ้น">▲</button>
       <button class="mv" data-down="${p.id}" title="เลื่อนลง">▼</button>
       <button class="del" data-del="${p.id}" title="ลบ">🗑</button>
     </div>`).join(''):'<div class="empty">ยังไม่มีสถานที่ เริ่มเพิ่มที่แรกกันเลย 🌱</div>';
 }
+function savePlaceEdit(id){
+  const pl=S.places.find(x=>x.id==id);if(!pl){editId=null;renderPlaces();return}
+  const msg=$('xmsg');msg.textContent='';
+  const name=$('xname').value.trim(),note=$('xnote').value.trim(),raw=$('xlink').value.trim();
+  if(!name){msg.textContent='ใส่ชื่อสถานที่ก่อนนะ';return}
+  const upd=Object.assign({},pl,{name,note});
+  if(raw){
+    if(/goo\.gl|maps\.app/i.test(raw)){msg.textContent='ลิงก์สั้น (maps.app.goo.gl) อ่านพิกัดไม่ได้ ให้ใช้ลิงก์เต็ม หรือวางพิกัดแทน';return}
+    const g=parseGmaps(raw);
+    if(g.lat==null){msg.textContent='อ่านพิกัดจากลิงก์ไม่ได้ ลองใช้ลิงก์เต็ม หรือพิกัดแบบ 18.7741,100.7724';return}
+    const isG=/^https?:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)/i.test(raw);
+    upd.lat=g.lat;upd.lng=g.lng;upd.src=g.src;upd.url=(isG&&g.src!=='center')?raw:undefined;
+  }
+  const i=S.places.findIndex(x=>x.id==id);S.places[i]=upd;
+  editId=null;save();renderPlaces();
+  sync('places/'+id,'PUT',upd);
+}
 $('plist').onclick=e=>{
-  const t=e.target,d=t.dataset;
+  const t=e.target.closest('button')||e.target,d=t.dataset;
+  if(d.edit){editId=d.edit;renderPlaces();return}
+  if(d.cancel){editId=null;renderPlaces();return}
+  if(d.save){savePlaceEdit(d.save);return}
   if(d.del){if(!armed(t))return;S.places=S.places.filter(x=>x.id!=d.del);sync('places/'+d.del,'DELETE')}
   else if(d.up||d.down){
     const id=d.up||d.down,i=S.places.findIndex(x=>x.id==id),j=d.up?i-1:i+1;
@@ -465,7 +502,7 @@ async function pull(){
     const pl=toList(d.places,(a,b)=>(a.pos||0)-(b.pos||0));
     const ex=toList(d.expenses,(a,b)=>a.id-b.id);
     const sig=JSON.stringify([pl,ex]);
-    if(sig!==lastSig&&!inflight){
+    if(sig!==lastSig&&!inflight&&editId==null){
       lastSig=sig;S.places=pl;S.expenses=ex;save();renderPlaces();renderMoney();
       if($('tab-map').classList.contains('active'))showMap();
     }
